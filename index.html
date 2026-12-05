@@ -78,10 +78,6 @@
   .marque { display: flex; align-items: center; gap: 8px; font-size: .95rem; font-weight: 600; letter-spacing: .02em; opacity: .9; }
   .marque .point { width: 9px; height: 9px; border-radius: 50%; background: #5be3a0; box-shadow: 0 0 0 3px rgba(91, 227, 160, .25); }
   .marque.hors-ligne .point { background: #ff8a7a; box-shadow: 0 0 0 3px rgba(255, 138, 122, .25); }
-  .marque .signal { display: inline-flex; align-items: flex-end; gap: 5px; margin-left: 6px; font-variant-numeric: tabular-nums; }
-  .marque .signal .barres i { background: rgba(255, 255, 255, .3); }
-  .marque .signal .barres i.on { background: #fff; }
-  .marque .signal.faible .barres i.on { background: #ffb35c; }
   #heure { font-size: clamp(2.4rem, 11vw, 3.4rem); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1.1; margin-top: 10px; }
   #date { font-size: 1.02rem; opacity: .85; margin-top: 2px; }
   .btn-icone {
@@ -165,6 +161,7 @@
   .lecteur .btn.lire { background: var(--primaire); color: var(--primaire-txt); border-color: var(--primaire); }
   .ecran { display: flex; align-items: center; gap: 12px; background: var(--tuile); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
   .ecran .titre { font-weight: 650; }
+  .ecran .titre small { display: block; font-weight: 400; font-size: .78rem; color: var(--doux); }
   .ecran .vol { margin-left: auto; text-align: right; font-size: .8rem; color: var(--doux); min-width: 92px; }
   .barre { height: 5px; border-radius: 3px; background: var(--bord); margin-top: 4px; overflow: hidden; }
   .barre i { display: block; height: 100%; width: 0; background: var(--primaire); transition: width .25s; }
@@ -229,7 +226,9 @@
   }
   .reseaux button:hover { border-color: var(--bord); }
   .reseaux .nom { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .reseaux .detail { color: var(--doux); font-size: .8rem; white-space: nowrap; }
+  .reseaux .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .reseaux .bornes { font-size: .78rem; color: var(--doux); }
+  .reseaux .bornes b { color: var(--texte); font-weight: 650; }
   .barres { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
   .barres i { width: 3px; background: var(--bord); border-radius: 1px; }
   .barres i.on { background: var(--primaire); }
@@ -295,7 +294,7 @@
 <header>
   <div class="entete">
     <div>
-      <div class="marque" id="marque"><span class="point"></span><span id="etatConnexion">Bassin</span><span class="signal cache" id="signal"></span></div>
+      <div class="marque" id="marque"><span class="point"></span><span id="etatConnexion">Bassin</span></div>
       <div id="heure">--:--:--</div>
       <div id="date">Connexion à l'ESP32…</div>
     </div>
@@ -348,7 +347,7 @@
     <h2><svg class="i"><use href="#i-note"/></svg>Musique</h2>
     <div class="ecran">
       <div class="ondes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <div class="titre" id="morceau">À l'arrêt</div>
+      <div class="titre"><span id="morceau">À l'arrêt</span><small id="arretAuto"></small></div>
       <div class="vol">Volume <b id="volume">–</b>/31<div class="barre"><i id="volBarre"></i></div></div>
     </div>
     <div class="lecteur">
@@ -598,7 +597,7 @@ function connexion(ok, texte) {
   $('#etatConnexion').textContent = ok ? (DISTANT ? 'Bassin · à distance' : 'Bassin') : 'Bassin · hors ligne';
   $('#bandeau').textContent = texte || "Connexion perdue avec l'ESP32 — nouvelle tentative en cours…";
   $('#bandeau').classList.toggle('cache', ok);
-  if (!ok) { voyant('#vBas', null); voyant('#vHaut', null); $('#signal').classList.add('cache'); }
+  if (!ok) { voyant('#vBas', null); voyant('#vHaut', null); }
 }
 
 // ------------------------------------------------------------ Outils ----
@@ -707,12 +706,10 @@ function afficher(e) {
   if (Array.isArray(e.relaisNoms))                    // noms fournis par le programme (affectation des relais)
     e.relaisNoms.forEach((n, i) => { const s = $('#r' + (i + 1) + ' em'); if (s) s.textContent = n; });
   majTemperature(e);
-  majSignal(e);
 
   // Points à signaler
   const a = [];
   if (!e.wifi.connecte && e.wifi.ap) a.push(['avert', `WiFi de la maison non connecté : point d'accès « ${e.wifi.apSsid} » ouvert`]);
-  if (e.wifi.connecte && e.wifi.rssi < -80) a.push(['avert', `Signal WiFi faible (${dBm(e.wifi.rssi)}) : la liaison avec la box peut décrocher`]);
   if (!e.heureValide) a.push(['alerte', 'Heure non réglée (DS3231 et internet indisponibles)']);
   if (e.reglageSondes) a.push(['avert', `Réglage des sondes en cours : remplissages et vidanges suspendus (reprise automatique dans ${duree(e.reglageRestant)})`]);
   if (testBas) a.push(['avert', `Manque d'eau constaté : nouveau test dans ${duree(testBas)} avant remplissage`]);
@@ -744,6 +741,7 @@ function afficher(e) {
   // Musique
   $('#carteMusique').classList.toggle('lecture', e.musique);
   $('#morceau').textContent = e.musique ? 'Morceau ' + e.morceau : "À l'arrêt";
+  $('#arretAuto').textContent = e.musique && e.musiqueRestante > 0 ? 'S\'arrête dans ' + duree(e.musiqueRestante) : '';
   $('#volume').textContent = e.volume;
   $('#volBarre').style.width = Math.round(e.volume / 31 * 100) + '%';
 
@@ -754,20 +752,6 @@ function afficher(e) {
   });
 
   if ($('#dlgParam').open) { infosParametres(e); majSondes(e); }
-}
-
-// ------------------------------------------------------------ Signal WiFi
-// Puissance du WiFi de la maison reçue par l'ESP32, dans l'en-tête (barres + dBm).
-const dBm = r => String(r).replace('-', '\u2212') + '\u00a0dBm';
-function majSignal(e) {
-  const s = $('#signal');
-  if (!e.wifi || !e.wifi.connecte || !(e.wifi.rssi < 0)) { s.classList.add('cache'); return; }
-  s.textContent = '';
-  s.appendChild(barresSignal(e.wifi.rssi));
-  s.appendChild(document.createTextNode(dBm(e.wifi.rssi)));
-  s.title = 'Signal WiFi ' + qualiteSignal(e.wifi.rssi) + " reçu par l'ESP32";
-  s.classList.toggle('faible', e.wifi.rssi < -80);
-  s.classList.remove('cache');
 }
 
 // ------------------------------------------------------------ Température
@@ -856,9 +840,7 @@ document.addEventListener('click', async ev => {
   if (!b) return;
   const c = b.dataset.cmd;
   if (c === 'filtration_off' &&
-      !await confirmer('Arrêter la filtration ?', 'La pompe de filtration va s\'arrêter. L\'arrêt est mémorisé : elle restera arrêtée, même après une coupure de courant, jusqu\'à « Reprise de la filtration ».', 'Arrêter la filtration', true)) return;
-  if (c === 'filtration_on' &&
-      !await confirmer('Reprendre la filtration ?', 'La pompe de filtration va redémarrer. Avant de confirmer, vérifiez que le filtre et les vannes sont en place.', 'Reprendre la filtration')) return;
+      !await confirmer('Arrêter la filtration ?', 'La pompe de filtration va s\'arrêter. Elle restera arrêtée jusqu\'à « Reprise de la filtration » (ou jusqu\'à un redémarrage de l\'ESP32).', 'Arrêter la filtration', true)) return;
   commande(c, b);
 });
 
@@ -957,17 +939,10 @@ $('#btnParam').addEventListener('click', () => {
 });
 
 function infosParametres(e) {
-  let tw = e.wifi.connecte
-    ? `Connecté à « ${e.wifi.ssid} » — signal ${qualiteSignal(e.wifi.rssi)} (${e.wifi.rssi} dBm)` +
-      (e.wifi.bssid ? `, borne ${e.wifi.bssid} sur le canal ${e.wifi.canal}` : '')
+  $('#pEtatWifi').textContent = e.wifi.connecte
+    ? `Connecté à « ${e.wifi.ssid} » — signal ${qualiteSignal(e.wifi.rssi)} (${e.wifi.rssi} dBm)`
+      + (e.wifi.bssid ? ` · borne …${e.wifi.bssid.slice(-8)}, canal ${e.wifi.canal}` : '')
     : `Non connecté au WiFi de la maison. Point d'accès « ${e.wifi.apSsid} » : http://${e.wifi.apIp}`;
-  // Programme 1.6 : signal le plus bas et coupures depuis le démarrage de l'ESP32
-  if (e.wifi.rssiMin < 0) tw += `. Signal le plus bas depuis le démarrage : ${e.wifi.rssiMin} dBm`;
-  if (e.wifi.pertes !== undefined)
-    tw += e.wifi.pertes
-      ? `. ${e.wifi.pertes} coupure${e.wifi.pertes > 1 ? 's' : ''} depuis le démarrage, la dernière il y a ${duree(e.wifi.dernierePerte)}`
-      : '. Aucune coupure depuis le démarrage';
-  $('#pEtatWifi').textContent = tw + (e.wifi.pertes !== undefined || e.wifi.rssiMin < 0 ? '.' : '');
 
   let heure = 'Aucune source (ni DS3231 ni internet)';
   if (e.heureInternet) heure = 'Internet' + (e.derniereSynchro ? ', dernière mise à l\'heure à ' + e.derniereSynchro : '') + (e.rtc ? ' — DS3231 recalé' : '');
@@ -979,6 +954,8 @@ function infosParametres(e) {
     ['En marche depuis', duree(e.uptime)],
     ['Version', e.version]
   ];
+  if (typeof e.lecteurRepond === 'boolean')
+    lignes.push(['Lecteur MP3', e.lecteurRepond ? 'répond' : 'aucune réponse : vérifier le fil TX du lecteur vers GPIO 25 (morceaux enchaînés impossibles)']);
   if (DISTANT && distant.dernierEtat) lignes.push(['État reçu', 'il y a ' + duree((Date.now() - distant.dernierEtat) / 1000)]);
 
   // Accès à distance (réglage depuis la page locale)
@@ -1004,25 +981,38 @@ $('#bScan').addEventListener('click', async () => {
   b.textContent = 'Recherche en cours…';
   try {
     const liste = await api('/api/scan', { delai: 20000 });
-    // Programme 1.6.2 : chaque borne est listée (box et répéteur séparés) avec son canal.
-    // Avec un programme plus ancien (sans canal), on garde la meilleure borne par nom.
-    let tries;
-    if (liste.some(r => r.canal)) {
-      tries = liste.filter(r => r.ssid).sort((x, y) => y.rssi - x.rssi);
-    } else {
-      const meilleurs = new Map();
-      liste.forEach(r => { if (r.ssid && (!meilleurs.has(r.ssid) || meilleurs.get(r.ssid).rssi < r.rssi)) meilleurs.set(r.ssid, r); });
-      tries = Array.from(meilleurs.values()).sort((x, y) => y.rssi - x.rssi);
-    }
+    // Regroupement par nom : la box et un répéteur peuvent porter le même nom (une « borne » chacun)
+    const reseaux = new Map();
+    liste.forEach(r => {
+      if (!r.ssid) return;
+      const g = reseaux.get(r.ssid) || { ssid: r.ssid, rssi: -999, ouvert: r.ouvert, bornes: [] };
+      g.rssi = Math.max(g.rssi, r.rssi);
+      g.bornes.push(r);
+      reseaux.set(r.ssid, g);
+    });
+    const tries = Array.from(reseaux.values()).sort((x, y) => y.rssi - x.rssi);
+    const utilisee = etat && etat.wifi && etat.wifi.connecte ? (etat.wifi.bssid || '').toUpperCase() : '';
     zone.textContent = '';
     if (!tries.length) zone.appendChild(el('p', 'aide', 'Aucun réseau trouvé.'));
+    let conseil = '';
     tries.forEach(r => {
       const bt = el('button');
       bt.type = 'button';
       bt.appendChild(barresSignal(r.rssi));
-      bt.appendChild(el('span', 'nom', r.ssid));
-      bt.appendChild(el('span', 'detail', (r.canal ? 'canal ' + r.canal + ' · ' : '') + dBm(r.rssi)));
-      if (r.bssid) bt.title = 'Borne ' + r.bssid;
+      const txt = el('span', 'txt');
+      txt.appendChild(el('span', 'nom', r.ssid));
+      const info = el('span', 'bornes');
+      r.bornes.sort((x, y) => y.rssi - x.rssi).forEach((bo, i) => {
+        if (i) info.appendChild(document.createTextNode(' · '));
+        const enCours = utilisee && bo.bssid && bo.bssid.toUpperCase() === utilisee;
+        const t = bo.rssi + ' dBm' + (enCours ? ' (utilisée)' : '');
+        info.appendChild(enCours ? el('b', '', t) : document.createTextNode(t));
+        if (enCours && r.bornes[0].rssi - bo.rssi >= 6)
+          conseil = `L'ESP32 est connecté à une borne à ${bo.rssi} dBm alors qu'une autre borne du même réseau capte ${r.bornes[0].rssi} dBm : débranche l'ESP32 quelques secondes, il choisira la plus forte en redémarrant.`;
+      });
+      if (r.bornes.length > 1) info.insertBefore(document.createTextNode(r.bornes.length + ' bornes : '), info.firstChild);
+      txt.appendChild(info);
+      bt.appendChild(txt);
       if (!r.ouvert) {
         const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         s.setAttribute('class', 'i');
@@ -1038,6 +1028,7 @@ $('#bScan').addEventListener('click', async () => {
       });
       zone.appendChild(bt);
     });
+    if (conseil) zone.appendChild(el('p', 'aide', conseil));
   } catch (err) {
     toast('Recherche des réseaux impossible', false);
   } finally {
