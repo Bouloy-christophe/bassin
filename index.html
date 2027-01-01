@@ -152,6 +152,8 @@
   .btn.petit { min-height: 40px; width: auto; font-size: .9rem; }
   :focus-visible { outline: 3px solid var(--koi); outline-offset: 2px; }
   .pile { display: grid; gap: 8px; }
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .duo .btn { padding: 0 8px; }
   .aide { font-size: .82rem; color: var(--doux); margin: 4px 2px 0; }
 
   /* ---------- Musique ---------- */
@@ -332,6 +334,10 @@
       <button class="btn" id="bRemplissage" type="button" data-cmd="remplissage">
         <svg class="i"><use href="#i-goutte"/></svg><span>Remplissage</span>
       </button>
+      <div class="duo cache" id="duoEau">
+        <button class="btn" id="bEauOn" type="button" data-cmd="eau_on">Remplissage ON</button>
+        <button class="btn" id="bEauOff" type="button" data-cmd="eau_off">Remplissage OFF</button>
+      </div>
       <button class="btn" id="bFiltration" type="button" data-cmd="filtration_off">
         <svg class="i"><use href="#i-filtre"/></svg><span>Arrêt de la filtration</span>
       </button>
@@ -339,7 +345,7 @@
         <svg class="i"><use href="#i-bouclier"/></svg><span>Arrêt de la protection (1 h)</span>
       </button>
     </div>
-    <p class="aide" id="aideCommandes">Le remplissage manuel s'arrête quand la sonde de niveau bas remonte.</p>
+    <p class="aide" id="aideCommandes">Le remplissage manuel s'arrête quand la sonde de niveau bas remonte.<span id="aideEau" class="cache"> Remplissage ON et OFF commandent directement le relais 2, sans tenir compte des sondes ; sans appui sur OFF, l'eau est coupée au bout de 30 min.</span></p>
   </section>
 
   <!-- Musique -->
@@ -718,6 +724,7 @@ function afficher(e) {
   if (!e.protection) a.push(['avert', `Protection en pause, LED allumée — reprise automatique dans ${duree(e.pauseRestante)}`]);
   if (!e.filtration) a.push(['alerte', 'Filtration à l\'arrêt']);
   if (e.remplissageManuel) a.push(['info', `Remplissage manuel en cours depuis ${duree(e.dureeRemplissage)}`]);
+  else if (e.eauForcee) a.push(['avert', `Remplissage ON : relais 2 activé sans les sondes, arrêt de sécurité dans ${duree(e.eauForceeRestante)}`]);
   else if (e.minuterieEau > 0) a.push(['info', `Arrivée d'eau ouverte encore ${duree(e.minuterieEau)}`]);
   if (typeof e.arrosage === 'boolean' ? e.arrosage : e.relais[1]) a.push(['info', 'Arrosage du héron en cours']);
   if (e.temperature && e.temperature.erreur) a.push(['avert', 'Sonde de température : ' + e.temperature.erreur]);
@@ -733,7 +740,12 @@ function afficher(e) {
   bascule('#bFiltration', e.filtration,
           ['filtration_off', 'Arrêt de la filtration', ''],
           ['filtration_on', 'Reprise de la filtration', 'primaire']);
-  $('#bRemplissage').disabled = !!e.reglageSondes && !e.remplissageManuel;
+  $('#bRemplissage').disabled = (!!e.reglageSondes || !!e.eauForcee) && !e.remplissageManuel;
+  const avecEau = typeof e.eauForcee === 'boolean';        // programme 1.5.4 ou plus récent
+  $('#duoEau').classList.toggle('cache', !avecEau);
+  $('#aideEau').classList.toggle('cache', !avecEau);
+  $('#bEauOn').classList.toggle('koi', !!e.eauForcee);
+  $('#bEauOff').classList.toggle('danger', !!e.relais[1]);  // relais 2 activé : OFF mis en évidence
   bascule('#bProtection', e.protection,
           ['protection_off', 'Arrêt de la protection (1 h)', ''],
           ['protection_on', 'Reprise de la protection', 'primaire']);
