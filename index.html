@@ -853,6 +853,8 @@ document.addEventListener('click', async ev => {
   const c = b.dataset.cmd;
   if (c === 'filtration_off' &&
       !await confirmer('Arrêter la filtration ?', 'La pompe de filtration va s\'arrêter. Elle restera arrêtée jusqu\'à « Reprise de la filtration » (ou jusqu\'à un redémarrage de l\'ESP32).', 'Arrêter la filtration', true)) return;
+  if (c === 'eau_on' &&
+      !await confirmer('Ouvrir l\'eau ?', 'Le relais 2 va être activé sans tenir compte des sondes de niveau. L\'eau coulera jusqu\'à un appui sur « Remplissage OFF », ou 30 min au maximum.', 'Ouvrir l\'eau', true)) return;
   commande(c, b);
 });
 
